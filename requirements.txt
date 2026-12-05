@@ -1,6 +1,21 @@
+# Зависимости бота MAX (Bothost-сборка)
+# Установка: pip install -r requirements.txt
+
+# HTTP-клиент для MAX Bot API
 aiohttp>=3.9.0
+
+# ORM и драйвер SQLite
 SQLAlchemy>=2.0.0
 aiosqlite>=0.19.0
+
+# Переменные окружения из .env (при локальном запуске)
 python-dotenv>=1.0.0
+
+# Чтение графика работы мастеров из Excel (.xlsx)
 openpyxl>=3.1.0
-certifi>=2024.0.0
+
+# Корневые сертификаты для HTTPS.
+# MAX API (platform-api2.max.ru) отдаёт цепочку, подписанную национальным УЦ РФ,
+# поэтому в handlers/common.py к бандлу certifi добавляются системное хранилище
+# и встроенный корень «Russian Trusted Root CA».
+certifi>=2023.7.22

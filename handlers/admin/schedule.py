@@ -31,7 +31,13 @@ _MONTHS = {
 }
 
 _XLSX_DATE_RE = re.compile(r"(\d{1,2})\.(\d{1,2})\.(\d{4})")
+_ISO_DATE_RE = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})")
+_SHORT_DATE_RE = re.compile(r"(\d{1,2})\.(\d{1,2})")
 _YEAR_RE = re.compile(r"(?:19|20)\d{2}")
+
+# Значения статуса в текстовом файле, которые считаются рабочим днём.
+_CSV_POSITIVE = {"работает", "работаю", "да", "yes", "y", "1", "true", "x", "х", "+"}
+_CSV_DELIMITERS = (";", "\t", ",", "|")
 
 
 def _cell_text(value) -> str:
@@ -41,7 +47,7 @@ def _cell_text(value) -> str:
 
 
 def _parse_date_value(value, default_year: int) -> date | None:
-    """Дата из ячейки: datetime/date или строка 'дд.мм.гггг'."""
+    """Дата из ячейки/строки: datetime/date, 'дд.мм.гггг', 'гггг-мм-дд' или 'дд.мм'."""
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
@@ -50,8 +56,25 @@ def _parse_date_value(value, default_year: int) -> date | None:
     m = _XLSX_DATE_RE.match(text)
     if m:
         day, month, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if year < 100:
+            year += 2000
         try:
             return date(year, month, day)
+        except ValueError:
+            return None
+    m = _ISO_DATE_RE.match(text)
+    if m:
+        year, month, day = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        try:
+            return date(year, month, day)
+        except ValueError:
+            return None
+    m = _SHORT_DATE_RE.match(text)
+    if m:
+        # Дата без года — берём год по умолчанию (из имени файла/текущий).
+        day, month = int(m.group(1)), int(m.group(2))
+        try:
+            return date(default_year, month, day)
         except ValueError:
             return None
     return None
@@ -202,16 +225,46 @@ def parse_workbook(file_path: str) -> dict[tuple[str, date], bool]:
     return matrix if matrix else long
 
 
-async def import_schedule_from_excel(file_path: str) -> dict:
-    """Импортирует график из Excel в таблицу master_schedules.
+def parse_schedule_csv(file_path: str) -> dict[tuple[str, date], bool]:
+    """Читает график из текстового файла (CSV/TSV).
 
-    Возвращает отчёт: количество мастеров, дат, рабочих дней и
-    список имён мастеров из файла, не найденных в БД.
+    Ожидаются строки «Мастер; дд.мм.гггг; [День недели;] Статус», где статус —
+    «работает»/«X»/«1»/«да» (рабочий день) или «выходной»/пусто (нерабочий).
+    Разделитель определяется автоматически: `;`, табуляция, `,` или `|`.
+    Такой файл можно создать в Excel («Сохранить как → CSV UTF-8») или
+    просто вставить текстом — он не портится при передаче на хостинг.
     """
-    parsed = parse_workbook(file_path)
-    if not parsed:
-        raise ValueError("В файле не найдено данных о графике (X-меток или строк «работает»).")
+    with open(file_path, encoding="utf-8-sig", errors="replace") as fh:
+        lines = [line.strip() for line in fh if line.strip()]
+    if not lines:
+        return {}
 
+    delimiter = max(_CSV_DELIMITERS, key=lambda d: lines[0].count(d))
+    if lines[0].count(delimiter) == 0:
+        return {}
+
+    result: dict[tuple[str, date], bool] = {}
+    for line in lines:
+        cells = [c.strip().strip('"') for c in line.split(delimiter)]
+        if len(cells) < 3:
+            continue
+        name = cells[0]
+        low = name.lower()
+        if not name or low.startswith("#"):
+            continue
+        if "мастер" in low and "дата" in cells[1].lower():
+            continue  # строка-заголовок
+        day = _parse_date_value(cells[1], datetime.now().year)
+        if day is None:
+            continue
+        status = cells[-1].lower()
+        working = status in _CSV_POSITIVE
+        result[(name, day)] = result.get((name, day), False) or working
+    return result
+
+
+async def _write_schedule(parsed: dict[tuple[str, date], bool]) -> dict:
+    """Записывает распарсенный график в таблицу master_schedules."""
     async with async_session() as session:
         masters = (await session.execute(select(Master).order_by(Master.id))).scalars().all()
         # При дублях имён каноническим считаем мастера с минимальным id.
@@ -241,12 +294,52 @@ async def import_schedule_from_excel(file_path: str) -> dict:
             inserted += 1
         await session.commit()
 
-    report = {
+    return {
         "masters": len(master_by_name),
         "dates": len(work_dates),
         "working_days": working_days,
         "inserted": inserted,
         "skipped_masters": skipped,
+        "date_from": work_dates[0].isoformat() if work_dates else None,
+        "date_to": work_dates[-1].isoformat() if work_dates else None,
     }
-    logger.info("Импорт графика: %s", report)
+
+
+async def import_schedule_from_excel(file_path: str) -> dict:
+    """Импортирует график из Excel (.xlsx) в таблицу master_schedules.
+
+    Возвращает отчёт: количество мастеров, дат, рабочих дней, диапазон дат и
+    список имён мастеров из файла, не найденных в БД.
+    """
+    parsed = parse_workbook(file_path)
+    if not parsed:
+        raise ValueError("В файле не найдено данных о графике (X-меток или строк «работает»).")
+    report = await _write_schedule(parsed)
+    report["source"] = "xlsx"
+    logger.info("Импорт графика (xlsx): %s", report)
+    return report
+
+
+async def import_schedule_from_file(file_path: str) -> dict:
+    """Импортирует график из .xlsx (ZIP) или из текстового файла (.csv/.tsv/.txt).
+
+    Тип определяется по содержимому файла, а не по расширению: если файл
+    начинается с ZIP-сигнатуры — это xlsx, иначе пробуем разобрать его как
+    текст. Текстовый вариант нужен, когда бинарный файл портится при загрузке
+    на хостинг.
+    """
+    with open(file_path, "rb") as fh:
+        head = fh.read(4)
+    if head.startswith(b"PK\x03\x04"):
+        return await import_schedule_from_excel(file_path)
+
+    parsed = parse_schedule_csv(file_path)
+    if not parsed:
+        raise ValueError(
+            "В текстовом файле не найдено данных о графике. Ожидаются строки вида "
+            "«Мастер; дд.мм.гггг; работает» (разделитель ; , табуляция или |)."
+        )
+    report = await _write_schedule(parsed)
+    report["source"] = "csv"
+    logger.info("Импорт графика (csv): %s", report)
     return report

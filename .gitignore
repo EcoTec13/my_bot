@@ -1,0 +1,16 @@
+# Секреты и локальные данные — не коммитить
+.env
+(2).env
+*.db
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Служебное
+.DS_Store
+Thumbs.db
+deploy_handlers_b64.txt

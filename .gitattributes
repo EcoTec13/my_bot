@@ -1,0 +1,23 @@
+# Правила для git: без этого файла git может испортить бинарные файлы
+# (Excel-график — это ZIP-контейнер, при перекодировке он перестаёт открываться,
+#  и бот отвечает «File is not a zip file»).
+
+# Текстовые файлы — всегда LF, без авто-конвертации
+* text=auto eol=lf
+*.py  text eol=lf
+*.md  text eol=lf
+*.txt text eol=lf
+*.csv text eol=lf
+*.yml text eol=lf
+
+# Бинарные файлы — git не трогает их содержимое
+*.xlsx binary
+*.xls  binary
+*.xlsm binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.db   binary

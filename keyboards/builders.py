@@ -339,7 +339,11 @@ def build_admin_master_edit(master: dict) -> list[dict]:
 
 
 def build_admin_bookings_list(
-    bookings: list[dict], statuses: list[str], current: str
+    bookings: list[dict],
+    statuses: list[str],
+    current: str,
+    offset: int = 0,
+    has_more: bool = False,
 ) -> list[dict]:
     filter_row = []
     for st in statuses:
@@ -349,6 +353,17 @@ def build_admin_bookings_list(
     for b in bookings:
         label = f"#{b['id']} {b['user_name']} — {b['service_name']} ({b['status']})"
         rows.append([_btn(label, "admin_booking_view", booking_id=b["id"])])
+    if has_more:
+        rows.append(
+            [
+                _btn(
+                    "Ещё",
+                    "admin_bookings_more",
+                    status=current,
+                    offset=offset + len(bookings),
+                )
+            ]
+        )
     rows.append([_btn("🔙 Админ-меню", "admin_menu")])
     return inline_keyboard(rows)
 

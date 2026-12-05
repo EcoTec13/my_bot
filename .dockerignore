@@ -1,3 +1,4 @@
+# Что не попадает в образ (файлы кода и графики — попадают)
 __pycache__
 *.pyc
 .env
@@ -5,5 +6,5 @@ __pycache__
 *.db
 .git
 .gitignore
+.gitattributes
 README.md
-bot_max_bothost

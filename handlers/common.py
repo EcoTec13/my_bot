@@ -42,6 +42,41 @@ import states
 
 logger = logging.getLogger(__name__)
 
+# Корневой сертификат национального УЦ РФ «Russian Trusted Root CA».
+# MAX API (platform-api2.max.ru) отдаёт цепочку, подписанную этим УЦ.
+# Сертификата НЕТ в certifi (Mozilla-бандл) и часто нет в системном хранилище
+# Linux-контейнеров (Bothost), поэтому он встроен в код.
+# (Данные из хранилища сертификатов Windows, CN=Russian Trusted Root CA,
+# O=The Ministry of Digital Development and Communications, C=RU.)
+RUSSIAN_TRUSTED_ROOT_CA_PEM = """-----BEGIN CERTIFICATE-----
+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
+-----END CERTIFICATE-----"""
+
 # Подписи статусов заявок (единственное место задания текстов).
 STATUS_LABELS = {
     "new": "🆕 Новая",
@@ -94,8 +129,13 @@ async def max_api_request(method: str, path: str, **kwargs) -> Optional[Dict]:
         headers.update(kwargs.pop("headers"))
     try:
         # Исправление SSL-ошибки ("certificate verify failed"): используем
-        # корневые сертификаты из certifi вместо системного хранилища.
+        # корневые сертификаты certifi + системное хранилище ОС + встроенный
+        # корень национального УЦ РФ «Russian Trusted Root CA», которым
+        # подписана цепочка сертификатов MAX API (его нет ни в certifi,
+        # ни в системном хранилище Linux-контейнеров вроде Bothost).
         ssl_context = ssl.create_default_context(cafile=certifi.where())
+        ssl_context.load_default_certs()
+        ssl_context.load_verify_locations(cadata=RUSSIAN_TRUSTED_ROOT_CA_PEM)
         async with aiohttp.ClientSession() as session:
             async with session.request(
                 method, url, headers=headers, ssl=ssl_context, **kwargs
@@ -671,6 +711,11 @@ async def handle_callback(user_id: int, payload: Dict) -> None:
         if status:
             await show_admin_bookings(user_id, status)
         return
+    if cmd == "admin_bookings_more":
+        status = payload.get("status") or "new"
+        offset = payload.get("offset", 0)
+        await show_admin_bookings(user_id, status, offset)
+        return
     if cmd == "admin_booking_view":
         booking_id = payload.get("booking_id")
         if booking_id is None:
@@ -734,6 +779,7 @@ async def show_profile(user_id: int) -> None:
 
 
 HISTORY_PAGE_SIZE = 5  # записей на страницу истории (лимит MAX: ≤30 рядов кнопок)
+ADMIN_BOOKINGS_PAGE_SIZE = 8  # записей в одном сообщении админских заявок (до кнопки «Ещё»)
 
 
 async def show_booking_history(user_id: int, filter_status: str = "all", page: int = 0) -> None:
@@ -1228,6 +1274,98 @@ async def show_admin_panel(user_id: int) -> None:
     await send_message_with_keyboard(user_id, "🛠 Админ-панель", keyboard)
 
 
+def _describe_bad_schedule_file(file_path: str) -> Optional[str]:
+    """Проверяет, что файл — настоящий .xlsx (ZIP-контейнер).
+
+    Возвращает None, если файл похож на корректный .xlsx, иначе — текст
+    с путём, размером, сигнатурой и подсказкой, что делать.
+    """
+    try:
+        size = os.path.getsize(file_path)
+        with open(file_path, "rb") as fh:
+            head = fh.read(8)
+    except OSError as exc:
+        return f"файл недоступен для чтения: {exc}"
+
+    if head.startswith(b"PK\x03\x04"):
+        return None
+
+    if head.startswith(b"\xd0\xcf\x11\xe0"):
+        kind = "старый формат Excel .xls (97–2003)"
+        hint = "Откройте файл в Excel и сохраните как «Книга Excel (*.xlsx)»."
+    elif head.startswith(b"%PDF"):
+        kind = "PDF"
+        hint = "Нужен именно файл Excel (.xlsx)."
+    elif head.startswith(b"{\\rtf"):
+        kind = "RTF"
+        hint = "Сохраните книгу как .xlsx."
+    elif head.lstrip()[:1] in (b"<",):
+        kind = "HTML/XML — это не Excel"
+        hint = (
+            "Похоже, файл сохранён как веб-страница или загружен как текст. "
+            "Скачайте/пересохраните книгу в формате .xlsx."
+        )
+    elif head and all(9 <= b <= 13 or 32 <= b <= 126 or b >= 128 for b in head):
+        kind = "текст (CSV/HTML/служебный файл)"
+        hint = (
+            "Вероятно, это не тот файл (например, служебный файл Excel «~$…») "
+            "или он повреждён при загрузке на хостинг."
+        )
+    else:
+        kind = "неизвестный или повреждённый формат"
+        hint = (
+            "Файл побит при передаче. Загрузите его заново в бинарном режиме "
+            "(не через текстовый редактор)."
+        )
+
+    return (
+        "файл не является настоящим .xlsx.\n"
+        f"Путь: {os.path.abspath(file_path)}\n"
+        f"Размер: {size} байт, первые байты: {head.hex(' ') or '—'}\n"
+        f"Определён как: {kind}.\n{hint}"
+    )
+
+
+def _schedule_files_hint(file_path: str) -> str:
+    """Подсказка: какие файлы-графики лежат рядом с указанным и годны ли они."""
+    directory = os.path.dirname(os.path.abspath(file_path)) or "."
+    try:
+        names = sorted(os.listdir(directory))
+    except OSError:
+        return ""
+
+    rows = []
+    for name in names:
+        if not name.lower().endswith((".xlsx", ".xlsm", ".csv", ".tsv", ".txt")):
+            continue
+        full = os.path.join(directory, name)
+        try:
+            size = os.path.getsize(full)
+            with open(full, "rb") as fh:
+                head = fh.read(4)
+        except OSError:
+            continue
+        if head.startswith(b"PK\x03\x04"):
+            kind = "xlsx — годный"
+        elif name.lower().endswith((".csv", ".tsv", ".txt")):
+            kind = "текст (можно прочитать)"
+        else:
+            kind = "не xlsx"
+        mark = ""
+        if os.path.abspath(full) == os.path.abspath(file_path):
+            mark = " ← указан в SCHEDULE_FILE_PATH"
+        rows.append(f"• {name} — {size} байт, {kind}{mark}")
+
+    if not rows:
+        return "\n\nРядом .xlsx/.csv файлов не найдено."
+    return (
+        "\n\nФайлы рядом:\n"
+        + "\n".join(rows[:10])
+        + "\n\nЗадайте SCHEDULE_FILE_PATH на годный файл либо положите рядом .csv "
+        "с тем же именем — бот прочитает его как текст (текст не портится при загрузке)."
+    )
+
+
 async def upload_schedule(user_id: int, file_path: Optional[str] = None) -> None:
     """Загружает график работы мастеров из Excel-файла (.xlsx).
 
@@ -1244,27 +1382,78 @@ async def upload_schedule(user_id: int, file_path: Optional[str] = None) -> None
             "❌ Библиотека openpyxl не установлена. Установите её: pip install openpyxl",
         )
         return
-    if not os.path.exists(file_path):
-        await send_message(
-            user_id,
-            f"❌ Файл графика не найден: {file_path}\n"
-            "Положите .xlsx рядом с ботом или задайте SCHEDULE_FILE_PATH.",
-        )
-        return
-    try:
-        from handlers.admin.schedule import import_schedule_from_excel
 
-        report = await import_schedule_from_excel(file_path)
+    used_fallback = False
+    fallback_reason = ""
+
+    if not os.path.exists(file_path):
+        # .xlsx может отсутствовать, а рядом лежит текстовый .csv с тем же именем.
+        csv_alt = os.path.splitext(file_path)[0] + ".csv"
+        if os.path.exists(csv_alt):
+            logger.warning("Файл %s не найден — использую %s", file_path, csv_alt)
+            file_path = csv_alt
+            used_fallback = True
+            fallback_reason = "не найден"
+        else:
+            await send_message(
+                user_id,
+                f"❌ Файл графика не найден: {os.path.abspath(file_path)}\n"
+                "Положите .xlsx (или .csv с тем же именем) рядом с ботом "
+                "или задайте SCHEDULE_FILE_PATH."
+                + _schedule_files_hint(file_path),
+            )
+            return
+
+    problem = _describe_bad_schedule_file(file_path)
+    if problem:
+        stem = os.path.splitext(file_path)[0]
+        csv_path = stem + ".csv"
+        if file_path.lower().endswith((".csv", ".tsv", ".txt")):
+            # Явно указан текстовый файл — читаем его как есть.
+            logger.info("График читается из текстового файла %s", file_path)
+        elif os.path.exists(csv_path):
+            logger.warning(
+                "Файл %s не является .xlsx (%s) — использую текстовый %s",
+                file_path, problem.split("\n")[0], csv_path,
+            )
+            file_path = csv_path
+            used_fallback = True
+            fallback_reason = "повреждён"
+        else:
+            logger.error("График не импортирован: %s", problem.replace("\n", " | "))
+            await send_message(
+                user_id,
+                "❌ Не удалось прочитать график: "
+                + problem
+                + _schedule_files_hint(file_path),
+            )
+            return
+    try:
+        from handlers.admin.schedule import import_schedule_from_file
+
+        report = await import_schedule_from_file(file_path)
     except Exception as exc:  # noqa: BLE001
         logger.exception("Ошибка импорта графика: %s", exc)
-        await send_message(user_id, f"❌ Ошибка импорта графика: {exc}")
+        await send_message(
+            user_id,
+            f"❌ Ошибка импорта графика: {type(exc).__name__}: {exc}\n"
+            f"Файл: {os.path.abspath(file_path)}",
+        )
         return
-    text = (
+    text = ""
+    if used_fallback:
+        text += (
+            f"⚠️ Файл .xlsx {fallback_reason} — график прочитан из текстового файла "
+            f"{os.path.basename(file_path)}.\n\n"
+        )
+    text += (
         "✅ График загружен!\n"
+        f"Источник: {report.get('source', 'xlsx')} ({os.path.basename(file_path)})\n"
         f"Мастеров в БД: {report['masters']}\n"
         f"Дат в файле: {report['dates']}\n"
         f"Рабочих дней (X): {report['working_days']}\n"
-        f"Строк вставлено: {report['inserted']}"
+        f"Строк вставлено: {report['inserted']}\n"
+        f"Период: {report.get('date_from')} — {report.get('date_to')}"
     )
     if report.get("skipped_masters"):
         text += "\n⚠️ Не найдены в БД: " + ", ".join(report["skipped_masters"])
@@ -1345,7 +1534,11 @@ async def toggle_master(user_id: int, master_id: int) -> None:
     await send_message(user_id, f"✅ Мастер {'скрыт' if not master.is_active else 'показан'}.")
     await show_admin_masters(user_id)
 
-async def show_admin_bookings(user_id: int, status_filter: str = "all") -> None:
+async def show_admin_bookings(
+    user_id: int, status_filter: str = "new", offset: int = 0
+) -> None:
+    # По умолчанию показываем только новые заявки, порциями по
+    # ADMIN_BOOKINGS_PAGE_SIZE записей; при большем числе — кнопка «Ещё».
     async with async_session() as session:
         query = (
             select(Booking)
@@ -1354,16 +1547,18 @@ async def show_admin_bookings(user_id: int, status_filter: str = "all") -> None:
                 selectinload(Booking.service),
                 selectinload(Booking.master),
             )
+            .where(Booking.status == status_filter)
             .order_by(Booking.id.desc())
+            .offset(offset)
+            .limit(ADMIN_BOOKINGS_PAGE_SIZE + 1)
         )
-        if status_filter != "all":
-            query = query.where(Booking.status == status_filter)
         res = await session.execute(query)
         bookings = res.scalars().all()
+        has_more = len(bookings) > ADMIN_BOOKINGS_PAGE_SIZE
         # Связанные объекты уже загружены через selectinload, ленивой загрузки нет.
         # Имя клиента не храним/не показываем — только телефон (минимизация ПДн).
         booking_dicts = []
-        for b in bookings:
+        for b in bookings[:ADMIN_BOOKINGS_PAGE_SIZE]:
             client = b.user.phone or f"ID {b.user.max_id}"
             booking_dicts.append({
                 "id": b.id,
@@ -1371,8 +1566,10 @@ async def show_admin_bookings(user_id: int, status_filter: str = "all") -> None:
                 "service_name": b.service.name,
                 "status": b.status,
             })
-    statuses = ["all", "new", "confirmed", "declined", "done"]
-    keyboard = build_admin_bookings_list(booking_dicts, statuses, status_filter)
+    statuses = ["new", "confirmed", "declined", "done"]
+    keyboard = build_admin_bookings_list(
+        booking_dicts, statuses, status_filter, offset=offset, has_more=has_more
+    )
     await send_message_with_keyboard(user_id, "📅 Заявки:", keyboard)
 
 async def show_admin_booking_view(user_id: int, booking_id: int) -> None:
@@ -1420,7 +1617,7 @@ async def change_booking_status(user_id: int, booking_id: int, new_status: str) 
             f"({booking.desired_date}, {booking.desired_time}) изменён: {label}",
         )
         await send_message(user_id, f"✅ Статус заявки #{booking.id} изменён на {label}")
-    await show_admin_bookings(user_id, "all")
+    await show_admin_bookings(user_id)
 
 async def handle_admin_fsm(user_id: int, text: str, state: str) -> None:
     if state == states.ADMIN_SVC_ADD_NAME:

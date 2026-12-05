@@ -2,7 +2,9 @@
 Асинхронное подключение к SQLite и базовая модель SQLAlchemy 2.0.
 
 Для Bothost БД лежит в постоянном хранилище /app/data (переопределяется
-переменной окружения DATABASE_URL).
+переменной окружения DATABASE_URL). Обратите внимание на четыре слэша в URL:
+`sqlite+aiosqlite:////app/data/bot.db` — это абсолютный путь; с тремя слэшами
+путь считается относительным и файл создаётся не на постоянном диске.
 """
 
 import os
@@ -11,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///app/data/bot.db")
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:////app/data/bot.db")
 
 engine = create_async_engine(DATABASE_URL, echo=False)
 async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
